@@ -35,7 +35,9 @@ class UserView(APIView):
         try:
             email = request.data.get('email', '').strip()
             name = request.data.get('name', '').strip()
-            role = request.data['role']['key']
+            role = request.data.get('role')
+            if isinstance(role, dict):
+                role = role.get('key')
             passwd = request.data.get('password', '').strip()
                 
             if len(email) <= 0:

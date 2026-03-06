@@ -28,6 +28,8 @@ urlpatterns = [
     re_path(r'^yield/', YieldView.as_view()),
     re_path(r'^bot/', QueryView.as_view()),
     re_path(r'^chatbot/', ChatBotView.as_view()),
+    re_path(r'^marketplace/', include('marketplace.urls')),
+    re_path(r'^notifications/', include('notifications.urls')),
 ]
 
 

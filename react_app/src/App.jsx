@@ -6,12 +6,14 @@ import Cookies from "js-cookie";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import KYC from "./pages/KYC";
 import Account from "./pages/Account";
 import CropRecommendation from "./pages/CropRecommendation";
 import FertilizerRecommendation from "./pages/FertilizerRecommendation";
 import YieldPrediction from "./pages/YieldPrediction";
 import AddProduct from "./pages/AddProduct";
 import Marketplace from "./pages/Marketplace";
+import Chatbot from "./pages/Chatbot";
 
 import Navbar from "./components/Navbar";
 import "./App.css";
@@ -46,12 +48,21 @@ function App() {
             path="/register"
             element={!isAuth ? <Register /> : <Navigate to="/account" replace />}
           />
+          <Route path="/kyc" element={<KYC />} />
 
           <Route
             path="/account"
             element={
               <PrivateRoute isAuth={isAuth}>
                 <Account />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/chatbot"
+            element={
+              <PrivateRoute isAuth={isAuth}>
+                <Chatbot />
               </PrivateRoute>
             }
           />

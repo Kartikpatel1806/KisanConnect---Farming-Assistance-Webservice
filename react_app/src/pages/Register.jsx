@@ -63,7 +63,9 @@ const Register = () => {
 
       console.log("✅ Registration success:", response.data);
       alert("Registration successful!");
-      navigate('/login');
+      // Registration creates the account as KYC-inactive; redirect to KYC upload step.
+      localStorage.setItem('kycUserId', response.data?.id);
+      navigate('/kyc');
 
     } catch (error) {
       console.error("❌ Registration error:", error);

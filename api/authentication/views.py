@@ -3,11 +3,14 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework import permissions
+from rest_framework import parsers
+from django.conf import settings
 from .serializers import *
 from .models import *
 from .face_kyc import capture
 import os
 from pathlib import Path
+import uuid
 
 
 def passwd_lookup(value):
@@ -30,6 +33,8 @@ def passwd_lookup(value):
 
 class UserView(APIView):
     permission_classes = [permissions.AllowAny]
+    # Support JSON (id-based) and multipart uploads (webm file).
+    parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
 
     def post(self,request,format=None):
         try:
@@ -77,27 +82,58 @@ class UserView(APIView):
 
     def put(self,request,format=None):
         try:
-            msg = ""
             request_data = request.data
-            user_id = request_data['id']
-            if 'file' not in request_data.keys():
-                return Response("Invalid Filename", status=status.HTTP_400_BAD_REQUEST)
-            _file_ = request_data['file']
-            # Resolve Downloads directory of the current server user dynamically
-            path = str(Path.home() / 'Downloads')
-            if not os.path.isdir(path):
-                return Response("Downloads folder not found on server.", status=status.HTTP_400_BAD_REQUEST)
-            text_files = [f for f in os.listdir(path) if f.endswith('.webm')]
-            if _file_ in text_files:
-                text_files = os.path.join(path, _file_)
-                print(text_files)
-                is_valid, msg = capture(text_files)
+            user_id = request_data.get('id')
+            if not user_id:
+                return Response("Missing 'id' in request data.", status=status.HTTP_400_BAD_REQUEST)
+
+            # Option A (new): accept uploaded video file from the frontend.
+            uploaded_file = request.FILES.get('file')
+            if uploaded_file:
+                kyc_dir = Path(settings.MEDIA_ROOT) / "kyc" / f"user_{user_id}"
+                kyc_dir.mkdir(parents=True, exist_ok=True)
+                saved_path = kyc_dir / f"{uuid.uuid4().hex}_{uploaded_file.name}"
+
+                with open(saved_path, "wb") as out:
+                    for chunk in uploaded_file.chunks():
+                        out.write(chunk)
+
+                is_valid, msg = capture(str(saved_path))
+
                 if is_valid:
                     user = UserModel.objects.get(id=user_id)
                     user.is_kyc = True
+                    user.is_active = True
+                    user.save()
+                    return Response(
+                        {"message": "KYC has been done!", "is_kyc": user.is_kyc, "is_active": user.is_active},
+                        status=status.HTTP_200_OK,
+                    )
+
+                return Response(msg, status=status.HTTP_400_BAD_REQUEST)
+
+            # Option B (legacy): accept filename and read from server user's Downloads folder.
+            if 'file' not in request_data.keys():
+                return Response("Invalid Filename or missing uploaded file.", status=status.HTTP_400_BAD_REQUEST)
+            _file_ = request_data['file']
+
+            path = str(Path.home() / 'Downloads')
+            if not os.path.isdir(path):
+                return Response("Downloads folder not found on server.", status=status.HTTP_400_BAD_REQUEST)
+
+            text_files = [f for f in os.listdir(path) if f.endswith('.webm')]
+            if _file_ in text_files:
+                file_path = os.path.join(path, _file_)
+                is_valid, msg = capture(file_path)
+                if is_valid:
+                    user = UserModel.objects.get(id=user_id)
+                    user.is_kyc = True
+                    user.is_active = True
                     user.save()
                     return Response("KYC has been done!", status=status.HTTP_200_OK)
-            return Response(msg, status=status.HTTP_400_BAD_REQUEST)
+                return Response(msg, status=status.HTTP_400_BAD_REQUEST)
+
+            return Response("KYC Failed! File not found or invalid.", status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             return Response(str(e), status=status.HTTP_400_BAD_REQUEST)
         
